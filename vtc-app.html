@@ -11,6 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://apis.google.com/js/api.js" async defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 <style>
 :root {
   --bg: #0c0c09;
@@ -461,6 +463,21 @@ html, body { height:100%; background:var(--bg); color:var(--white); font-family:
 
 <script>
 // ═══════════════════════════════════════════════════
+//  FIREBASE
+// ═══════════════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyAXbRmNtKlPt4jLX2ZlhFO9e5_thkwSHWM",
+  authDomain: "lb-vtc-8fe1c.firebaseapp.com",
+  databaseURL: "https://lb-vtc-8fe1c-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "lb-vtc-8fe1c",
+  storageBucket: "lb-vtc-8fe1c.firebasestorage.app",
+  messagingSenderId: "230557125746",
+  appId: "1:230557125746:web:b6a252279460303eaa86eb"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ═══════════════════════════════════════════════════
 //  STATE
 // ═══════════════════════════════════════════════════
 let lang = 'fr';
@@ -473,17 +490,65 @@ let selectedCalDate = null;
 let currentInvoiceBooking = null;
 let invoiceCounter = 1;
 
-// Persistent data (localStorage simulation with object)
-let bookings = JSON.parse(localStorage.getItem('vtc_bookings') || '[]');
-let messages = JSON.parse(localStorage.getItem('vtc_messages') || '{}');
-let invoices = JSON.parse(localStorage.getItem('vtc_invoices') || '[]');
+let bookings = [];
+let messages = {};
+let invoices = [];
 let driverSettings = JSON.parse(localStorage.getItem('vtc_settings') || '{"gcal":false,"gcalId":"","driverName":"Laurent Berjon","company":"LB VTC","siret":"","phone":"+33 7 64 39 81 38"}');
 
+// ── Sauvegarde Firebase ──
 function save() {
-  localStorage.setItem('vtc_bookings', JSON.stringify(bookings));
-  localStorage.setItem('vtc_messages', JSON.stringify(messages));
-  localStorage.setItem('vtc_invoices', JSON.stringify(invoices));
   localStorage.setItem('vtc_settings', JSON.stringify(driverSettings));
+}
+
+function saveBookings() {
+  db.ref('bookings').set(bookings.reduce((acc, b) => { acc[b.id] = b; return acc; }, {}));
+}
+
+function saveMessages() {
+  db.ref('messages').set(messages);
+}
+
+function saveInvoices() {
+  db.ref('invoices').set(invoices.reduce((acc, inv, i) => { acc[inv.id||i] = inv; return acc; }, {}));
+}
+
+// ── Écoute temps réel Firebase ──
+function initFirebase() {
+  // Réservations
+  db.ref('bookings').on('value', snap => {
+    const data = snap.val();
+    bookings = data ? Object.values(data) : [];
+    if (currentUser?.role === 'driver' && activeDriverTab === 'dashboard') renderDashboard();
+    if (currentUser?.role === 'driver' && activeDriverTab === 'calendar') renderCalendar();
+    if (currentUser?.role === 'client') renderClientBookings();
+    updateNotifBadge();
+    // Alerte sonore + notification si nouvelle réservation en attente
+    const pending = bookings.filter(b => b.status === 'pending' && b.source === 'client');
+    if (pending.length > 0 && currentUser?.role === 'driver') {
+      updateNotifBadge();
+    }
+  });
+
+  // Messages
+  db.ref('messages').on('value', snap => {
+    const data = snap.val();
+    messages = data || {};
+    if (document.getElementById('screen-chat').classList.contains('active')) {
+      renderChatMessages();
+    }
+    if (currentUser?.role === 'driver' && activeDriverTab === 'messages') renderMessagesList();
+  });
+
+  // Factures
+  db.ref('invoices').on('value', snap => {
+    const data = snap.val();
+    invoices = data ? Object.values(data) : [];
+  });
+
+  // Compteur factures
+  db.ref('invoiceCounter').once('value', snap => {
+    if (snap.val()) invoiceCounter = snap.val();
+  });
 }
 
 // ═══════════════════════════════════════════════════
@@ -640,7 +705,7 @@ function addBooking() {
     invoiced: false
   };
   bookings.push(booking);
-  save();
+  saveBookings();
   closeModal('modal-add');
   toast('✅ Course ajoutée & agenda bloqué');
   addToGcal(booking);
@@ -653,7 +718,7 @@ function cancelBooking(id) {
   if (!b) return;
   if (!confirm('Supprimer cette course de l\'agenda ?')) return;
   b.status = 'cancelled';
-  save();
+  saveBookings();
   deleteFromGcal(b);
   toast('🗑️ Course supprimée de l\'agenda');
   if (activeDriverTab==='dashboard') renderDashboard();
@@ -662,7 +727,7 @@ function cancelBooking(id) {
 
 function confirmBooking(id) {
   const b = bookings.find(x=>x.id===id);
-  if (b) { b.status='confirmed'; save(); renderDashboard(); updateNotifBadge(); toast('✅ Course confirmée'); }
+  if (b) { b.status='confirmed'; saveBookings(); updateNotifBadge(); toast('✅ Course confirmée'); }
 }
 
 function scrollToBookings() {
@@ -688,7 +753,7 @@ function clientBook() {
     invoiced: false
   };
   bookings.push(booking);
-  save();
+  saveBookings();
   sendDriverNotification(booking);
   updateNotifBadge();
   document.getElementById('client-datetime').value='';
@@ -944,7 +1009,9 @@ function generateInvoice() {
   invoices.push(invoice);
   b.invoiced = true;
   invoiceCounter++;
-  save();
+  saveBookings();
+  saveInvoices();
+  db.ref('invoiceCounter').set(invoiceCounter);
   toast('🧾 Facture générée avec succès');
 }
 
@@ -1046,7 +1113,7 @@ function sendMsg() {
   const key = currentChatClient;
   if (!messages[key]) messages[key]=[];
   messages[key].push({ text, from: chatBack==='screen-driver'?'driver':'client', ts: new Date().toISOString(), read:false });
-  save();
+  saveMessages();
   input.value='';
   renderChatMessages();
 }
@@ -1110,7 +1177,11 @@ function toggleGcal() { driverSettings.gcal=!driverSettings.gcal; save(); render
 function setupGcal() { showDriverTab('settings'); }
 function clearAll() {
   if(!confirm('Effacer toutes les données ?')) return;
-  bookings=[]; messages={}; invoices=[]; save();
+  bookings=[]; messages={}; invoices=[];
+  db.ref('bookings').remove();
+  db.ref('messages').remove();
+  db.ref('invoices').remove();
+  db.ref('invoiceCounter').remove();
   toast('✅ Données réinitialisées');
   showDriverTab('dashboard');
 }
@@ -1237,17 +1308,7 @@ window.addEventListener('load', initGoogleAuth);
 //  INIT
 // ═══════════════════════════════════════════════════
 setLang('fr');
-// Pre-fill some demo data if empty
-if (!bookings.length) {
-  const today = new Date();
-  const d1 = new Date(today); d1.setHours(9,30);
-  const d2 = new Date(today); d2.setHours(14,0); d2.setDate(d2.getDate()+1);
-  bookings = [
-    { id:'demo1', datetime:d1.toISOString().slice(0,16), client:'Marie Laurent', from:'Bordeaux Centre', to:'Aéroport BOD', notes:'2 bagages', status:'confirmed', source:'client', invoiced:false },
-    { id:'demo2', datetime:d2.toISOString().slice(0,16), client:'Pierre Moreau', from:'Mérignac', to:'Bordeaux Saint-Jean', notes:'', status:'pending', source:'client', invoiced:false },
-  ];
-  save();
-}
+initFirebase();
 </script>
 </body>
 </html>
