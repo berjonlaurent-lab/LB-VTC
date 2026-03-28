@@ -1,13 +1,1314 @@
-Je vois le problème ! La barre de navigation du bas est coupée — l'application fonctionne bien mais les onglets du bas ne sont pas visibles ! 
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0f">
+<title>LB VTC — Laurent Berjon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://apis.google.com/js/api.js" async defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<style>
+:root {
+  --bg: #0c0c09;
+  --bg2: #131310;
+  --bg3: #1a1a15;
+  --border: rgba(180,196,0,0.12);
+  --gold: #c8b400;
+  --gold2: #e0cc00;
+  --white: #f2f0e6;
+  --muted: rgba(242,240,230,0.42);
+  --red: #e05a5a;
+  --green: #7aaa00;
+  --blue: #8ab000;
+  --radius: 16px;
+  --shadow: 0 8px 40px rgba(0,0,0,0.7);
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; background:var(--bg); color:var(--white); font-family:'DM Sans', sans-serif; overflow:hidden; }
 
-Je vais corriger ça tout de suite 🔧
+/* ── SCREENS ── */
+.screen { display:none; flex-direction:column; height:100vh; height:100dvh; width:100%; overflow:hidden; }
+.screen.active { display:flex; }
 
-C'est corrigé ! Maintenant 👇
+/* ── LOGIN ── */
+#screen-login {
+  background: radial-gradient(ellipse at 50% 30%, rgba(58,94,0,0.18) 0%, transparent 55%),
+              radial-gradient(ellipse at 80% 80%, rgba(200,180,0,0.07) 0%, transparent 50%),
+              var(--bg);
+  align-items:center; justify-content:center; gap:40px; padding:40px 24px;
+}
+.login-logo { text-align:center; }
+.login-logo h1 { font-family:'DM Serif Display', serif; font-size:2.4rem; color:var(--gold); letter-spacing:0.03em; }
+.login-logo p { color:var(--muted); font-size:0.85rem; letter-spacing:0.15em; text-transform:uppercase; margin-top:4px; }
+.login-card { width:100%; max-width:380px; background:var(--bg2); border:1px solid var(--border); border-radius:24px; padding:32px 28px; display:flex; flex-direction:column; gap:20px; }
+.login-tabs { display:flex; background:var(--bg3); border-radius:12px; padding:4px; gap:4px; }
+.login-tab { flex:1; padding:10px; border:none; background:transparent; color:var(--muted); font-family:'DM Sans',sans-serif; font-size:0.85rem; font-weight:500; border-radius:9px; cursor:pointer; transition:all .2s; }
+.login-tab.active { background:var(--gold); color:#0a0a0f; }
+.field label { display:block; font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:8px; }
+.field input { width:100%; background:var(--bg3); border:1px solid var(--border); border-radius:10px; padding:14px 16px; color:var(--white); font-family:'DM Sans',sans-serif; font-size:0.95rem; outline:none; transition:border-color .2s; }
+.field input:focus { border-color:var(--gold); }
+.btn-primary { width:100%; padding:15px; background:var(--gold); border:none; border-radius:12px; color:#0a0a0f; font-family:'DM Serif Display',serif; font-size:1.1rem; font-weight:bold; cursor:pointer; transition:all .2s; letter-spacing:0.02em; }
+.btn-primary:hover { background:var(--gold2); transform:translateY(-1px); }
+.btn-primary:active { transform:translateY(0); }
+.lang-toggle { display:flex; gap:8px; justify-content:center; }
+.lang-btn { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:6px 16px; color:var(--muted); font-size:0.8rem; cursor:pointer; transition:all .2s; }
+.lang-btn.active { border-color:var(--gold); color:var(--gold); }
 
-1. Téléchargez ce nouveau fichier **vtc-app**
-2. Allez sur **github.com** → **LB-VTC** → **vtc-app.html**
-3. Appuyez sur les **3 points** → **"En place"**
-4. Sélectionnez tout → supprimez → collez le nouveau fichier
-5. **"Valider les modifications"**
+/* ── NAV ── */
+.topbar { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; background:var(--bg2); border-bottom:1px solid var(--border); flex-shrink:0; }
+.topbar-title { font-family:'DM Serif Display',serif; font-size:1.2rem; color:var(--gold); }
+.topbar-right { display:flex; gap:10px; align-items:center; }
+.icon-btn { background:var(--bg3); border:1px solid var(--border); border-radius:10px; width:38px; height:38px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:1.1rem; transition:all .2s; }
+.icon-btn:hover { border-color:var(--gold); }
+.bottomnav { display:flex; background:var(--bg2); border-top:1px solid var(--border); flex-shrink:0; padding-bottom:env(safe-area-inset-bottom, 8px); position:relative; z-index:10; }
+.nav-item { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px 0; cursor:pointer; transition:all .2s; border:none; background:transparent; color:var(--muted); font-size:0.65rem; font-family:'DM Sans',sans-serif; text-transform:uppercase; letter-spacing:0.08em; }
+.nav-item .nav-icon { font-size:1.3rem; }
+.nav-item.active { color:var(--gold); }
+.nav-item.active .nav-icon { transform:scale(1.1); }
+.nav-badge { position:absolute; top:-2px; right:-4px; background:var(--red); color:#fff; font-size:0.6rem; font-weight:700; border-radius:10px; padding:1px 5px; min-width:16px; text-align:center; line-height:16px; height:16px; }
+.nav-item { position:relative; }
 
-Attendez 2 minutes et rouvrez l'application — vous devriez voir les 5 onglets en bas dont ⚙️ **Réglages** ! 😊
+/* ── ALERT BANNER ── */
+.alert-banner { background:rgba(224,90,90,0.12); border:1px solid rgba(224,90,90,0.35); border-radius:14px; padding:14px 16px; display:flex; align-items:center; gap:12px; cursor:pointer; transition:all .2s; }
+.alert-banner:hover { background:rgba(224,90,90,0.18); }
+.alert-pulse { width:12px; height:12px; border-radius:50%; background:var(--red); flex-shrink:0; animation:pulse 1.4s infinite; }
+@keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(224,90,90,0.6);} 50%{box-shadow:0 0 0 8px rgba(224,90,90,0);} }
+
+/* ── SCROLLABLE CONTENT ── */
+.content { flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:20px; }
+.content::-webkit-scrollbar { width:0; }
+
+/* ── CARDS ── */
+.card { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius); padding:20px; }
+.card-title { font-family:'DM Serif Display',serif; font-size:1.1rem; color:var(--gold); margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+.badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:0.7rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; }
+.badge-pending { background:rgba(201,169,110,0.15); color:var(--gold); border:1px solid rgba(201,169,110,0.3); }
+.badge-confirmed { background:rgba(90,184,142,0.15); color:var(--green); border:1px solid rgba(90,184,142,0.3); }
+.badge-cancelled { background:rgba(224,90,90,0.15); color:var(--red); border:1px solid rgba(224,90,90,0.3); }
+
+/* ── DASHBOARD ── */
+.stats-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.stat-card { background:var(--bg2); border:1px solid var(--border); border-radius:14px; padding:16px; text-align:center; }
+.stat-number { font-family:'DM Serif Display',serif; font-size:2rem; color:var(--gold); }
+.stat-label { font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; margin-top:4px; }
+.booking-item { display:flex; flex-direction:column; gap:8px; padding:16px; background:var(--bg3); border-radius:12px; margin-bottom:10px; border:1px solid var(--border); }
+.booking-header { display:flex; justify-content:space-between; align-items:center; }
+.booking-client { font-weight:600; font-size:0.95rem; }
+.booking-time { font-size:0.82rem; color:var(--gold); font-weight:500; }
+.booking-route { font-size:0.8rem; color:var(--muted); display:flex; flex-direction:column; gap:3px; }
+.booking-route span { display:flex; align-items:center; gap:6px; }
+.booking-actions { display:flex; gap:8px; }
+.btn-sm { padding:7px 14px; border-radius:8px; border:none; font-size:0.78rem; font-family:'DM Sans',sans-serif; font-weight:500; cursor:pointer; transition:all .2s; }
+.btn-confirm { background:rgba(90,184,142,0.15); color:var(--green); border:1px solid rgba(90,184,142,0.3); }
+.btn-cancel { background:rgba(224,90,90,0.1); color:var(--red); border:1px solid rgba(224,90,90,0.25); }
+.btn-invoice { background:rgba(201,169,110,0.12); color:var(--gold); border:1px solid rgba(201,169,110,0.25); }
+.btn-message { background:rgba(90,144,224,0.12); color:var(--blue); border:1px solid rgba(90,144,224,0.25); }
+
+/* ── CALENDAR ── */
+.calendar-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+.cal-nav { background:var(--bg3); border:1px solid var(--border); border-radius:8px; width:34px; height:34px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--gold); font-size:1rem; }
+.cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-bottom:16px; }
+.cal-day-header { text-align:center; font-size:0.65rem; color:var(--muted); text-transform:uppercase; padding:4px 0; }
+.cal-day { text-align:center; padding:8px 4px; border-radius:8px; font-size:0.82rem; cursor:pointer; transition:all .2s; position:relative; }
+.cal-day:hover { background:var(--bg3); }
+.cal-day.today { color:var(--gold); font-weight:700; }
+.cal-day.selected { background:var(--gold); color:#0a0a0f; font-weight:700; }
+.cal-day.has-event::after { content:''; position:absolute; bottom:3px; left:50%; transform:translateX(-50%); width:4px; height:4px; border-radius:50%; background:var(--gold); }
+.cal-day.selected::after { background:#0a0a0f; }
+.cal-day.empty { opacity:0; pointer-events:none; }
+.cal-day.blocked { background:rgba(224,90,90,0.15); color:var(--red); }
+.time-slots { display:flex; flex-direction:column; gap:8px; }
+.time-slot { display:flex; align-items:center; gap:12px; padding:12px 14px; background:var(--bg3); border-radius:10px; border:1px solid var(--border); }
+.time-slot-time { font-size:0.82rem; color:var(--gold); font-weight:600; min-width:50px; }
+.time-slot-info { flex:1; }
+.time-slot-client { font-size:0.88rem; font-weight:500; }
+.time-slot-route { font-size:0.75rem; color:var(--muted); }
+.time-slot-del { background:rgba(224,90,90,0.1); border:1px solid rgba(224,90,90,0.2); border-radius:7px; padding:5px 10px; color:var(--red); font-size:0.75rem; cursor:pointer; }
+.gcal-banner { background:rgba(90,144,224,0.08); border:1px solid rgba(90,144,224,0.2); border-radius:12px; padding:14px; display:flex; align-items:center; gap:12px; font-size:0.82rem; color:var(--blue); }
+.gcal-banner a { color:var(--gold); text-decoration:underline; cursor:pointer; }
+
+/* ── ADD BOOKING FORM ── */
+.form-row { display:flex; flex-direction:column; gap:6px; }
+.form-row label { font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; }
+.form-row input, .form-row textarea, .form-row select {
+  background:var(--bg3); border:1px solid var(--border); border-radius:10px;
+  padding:12px 14px; color:var(--white); font-family:'DM Sans',sans-serif; font-size:0.9rem;
+  outline:none; transition:border-color .2s; width:100%;
+}
+.form-row input:focus, .form-row textarea:focus, .form-row select:focus { border-color:var(--gold); }
+.form-row textarea { resize:none; min-height:80px; }
+.form-row select option { background:var(--bg3); }
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.divider { height:1px; background:var(--border); margin:4px 0; }
+
+/* ── INVOICE ── */
+.invoice-preview { background:#fff; border-radius:12px; padding:24px; color:#111; font-size:0.85rem; }
+.inv-header { display:flex; justify-content:space-between; margin-bottom:20px; }
+.inv-company { font-family:'DM Serif Display',serif; font-size:1.3rem; color:#111; }
+.inv-meta { text-align:right; font-size:0.8rem; color:#555; }
+.inv-parties { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+.inv-from, .inv-to { font-size:0.8rem; line-height:1.6; color:#333; }
+.inv-from strong, .inv-to strong { color:#111; font-size:0.85rem; }
+.inv-table { width:100%; border-collapse:collapse; margin-bottom:16px; }
+.inv-table th { text-align:left; font-size:0.75rem; text-transform:uppercase; color:#888; padding:8px 0; border-bottom:1px solid #eee; }
+.inv-table td { padding:10px 0; font-size:0.82rem; border-bottom:1px solid #f5f5f5; color:#222; }
+.inv-total { text-align:right; font-family:'DM Serif Display',serif; font-size:1.2rem; color:#111; }
+.inv-footer { margin-top:20px; font-size:0.72rem; color:#aaa; text-align:center; border-top:1px solid #eee; padding-top:12px; }
+
+/* ── MESSAGES ── */
+.chat-list { display:flex; flex-direction:column; gap:10px; }
+.chat-item { display:flex; gap:12px; padding:14px; background:var(--bg3); border-radius:12px; border:1px solid var(--border); cursor:pointer; transition:all .2s; }
+.chat-item:hover { border-color:var(--gold); }
+.chat-avatar { width:44px; height:44px; border-radius:50%; background:var(--gold); display:flex; align-items:center; justify-content:center; font-family:'DM Serif Display',serif; font-size:1.2rem; color:#0a0a0f; flex-shrink:0; }
+.chat-info { flex:1; min-width:0; }
+.chat-name { font-weight:600; font-size:0.9rem; }
+.chat-preview { font-size:0.78rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+.chat-time { font-size:0.7rem; color:var(--muted); }
+.unread-dot { width:8px; height:8px; border-radius:50%; background:var(--gold); flex-shrink:0; margin-top:4px; }
+
+/* ── CHAT VIEW ── */
+#screen-chat { background:var(--bg); }
+.chat-topbar { display:flex; align-items:center; gap:12px; padding:14px 20px; background:var(--bg2); border-bottom:1px solid var(--border); }
+.back-btn { background:none; border:none; color:var(--gold); font-size:1.3rem; cursor:pointer; }
+.chat-messages { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:12px; }
+.chat-messages::-webkit-scrollbar { width:0; }
+.msg { max-width:75%; padding:11px 14px; border-radius:16px; font-size:0.88rem; line-height:1.5; }
+.msg-in { background:var(--bg3); border:1px solid var(--border); align-self:flex-start; border-bottom-left-radius:4px; }
+.msg-out { background:var(--gold); color:#0a0a0f; align-self:flex-end; border-bottom-right-radius:4px; }
+.msg-time { font-size:0.68rem; color:var(--muted); margin-top:3px; }
+.msg-out .msg-time { color:rgba(10,10,15,0.5); }
+.chat-input-row { display:flex; gap:10px; padding:12px 16px; background:var(--bg2); border-top:1px solid var(--border); }
+.chat-input { flex:1; background:var(--bg3); border:1px solid var(--border); border-radius:24px; padding:11px 16px; color:var(--white); font-family:'DM Sans',sans-serif; font-size:0.9rem; outline:none; }
+.send-btn { background:var(--gold); border:none; border-radius:50%; width:42px; height:42px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:1.1rem; flex-shrink:0; }
+
+/* ── SETTINGS ── */
+.setting-row { display:flex; align-items:center; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--border); }
+.setting-label { font-size:0.9rem; }
+.setting-sub { font-size:0.75rem; color:var(--muted); margin-top:2px; }
+.toggle { width:44px; height:24px; background:var(--bg3); border-radius:12px; position:relative; cursor:pointer; border:1px solid var(--border); transition:background .2s; }
+.toggle.on { background:var(--gold); border-color:var(--gold); }
+.toggle::after { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px; background:#fff; border-radius:50%; transition:transform .2s; }
+.toggle.on::after { transform:translateX(20px); }
+
+/* ── MODAL ── */
+.modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:100; align-items:flex-end; }
+.modal-overlay.open { display:flex; }
+.modal { background:var(--bg2); border:1px solid var(--border); border-radius:24px 24px 0 0; padding:24px 20px 36px; width:100%; max-height:90vh; overflow-y:auto; display:flex; flex-direction:column; gap:16px; }
+.modal-title { font-family:'DM Serif Display',serif; font-size:1.3rem; color:var(--gold); margin-bottom:4px; }
+.modal-close { background:var(--bg3); border:1px solid var(--border); border-radius:10px; padding:6px 14px; color:var(--muted); cursor:pointer; font-size:0.82rem; }
+
+/* ── CLIENT VIEW ── */
+.client-hero { background: linear-gradient(160deg, rgba(58,94,0,0.25) 0%, rgba(122,170,0,0.12) 50%, rgba(0,0,0,0) 100%); border:1px solid rgba(200,180,0,0.25); border-radius:20px; padding:24px; text-align:center; }
+.client-hero h2 { font-family:'DM Serif Display',serif; font-size:1.6rem; color:var(--gold); }
+.client-hero p { font-size:0.85rem; color:var(--muted); margin-top:6px; }
+
+/* ── ANIMATIONS ── */
+@keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.screen.active { animation:fadeIn .25s ease; }
+
+/* ── TOAST ── */
+.toast { position:fixed; bottom:90px; left:50%; transform:translateX(-50%); background:var(--bg2); border:1px solid var(--gold); border-radius:12px; padding:11px 20px; font-size:0.85rem; color:var(--gold); z-index:200; display:none; white-space:nowrap; box-shadow:var(--shadow); }
+.toast.show { display:block; animation:fadeIn .2s ease; }
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- ══════════════════════════════════════ -->
+<!--  LOGIN                                -->
+<!-- ══════════════════════════════════════ -->
+<div class="screen active" id="screen-login">
+  <div class="login-logo">
+    <div style="position:relative;width:80px;height:80px;margin:0 auto 14px;">
+      <div style="width:80px;height:80px;background:linear-gradient(135deg,#2d4a00,#6a9400,#c8b400);transform:rotate(45deg);position:absolute;top:0;left:0;border:2px solid var(--gold);"></div>
+      <span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'DM Serif Display',serif;font-size:1.15rem;font-weight:800;color:var(--gold);line-height:1.2;text-align:center;text-shadow:0 1px 4px rgba(0,0,0,0.9);">LB<br>VTC</span>
+    </div>
+    <h1>Laurent Berjon</h1>
+    <p data-i18n="tagline">Chauffeur VTC · Bordeaux</p>
+  </div>
+  <div class="login-card">
+    <div class="login-tabs">
+      <button class="login-tab active" onclick="switchLoginTab('driver')" data-i18n="driver">Chauffeur</button>
+      <button class="login-tab" onclick="switchLoginTab('client')" data-i18n="client">Client</button>
+    </div>
+    <div class="field">
+      <label data-i18n="email">E-mail</label>
+      <input type="email" id="login-email" placeholder="vous@email.com">
+    </div>
+    <div class="field">
+      <label data-i18n="password">Mot de passe</label>
+      <input type="password" id="login-password" placeholder="••••••••">
+    </div>
+    <button class="btn-primary" onclick="doLogin()" data-i18n="signin">Se connecter</button>
+    <div class="lang-toggle">
+      <button class="lang-btn active" onclick="setLang('fr')">🇫🇷 FR</button>
+      <button class="lang-btn" onclick="setLang('en')">🇬🇧 EN</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!--  DRIVER — DASHBOARD                  -->
+<!-- ══════════════════════════════════════ -->
+<div class="screen" id="screen-driver">
+  <div style="height:4px;background:linear-gradient(90deg,transparent,#3a5e00,#7aaa00,#c8b400,#7aaa00,#3a5e00,transparent);flex-shrink:0;"></div>
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="width:30px;height:30px;background:transparent;border:2px solid var(--gold);transform:rotate(45deg);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <span style="transform:rotate(-45deg);font-size:0.48rem;font-weight:800;color:var(--gold);line-height:1.1;text-align:center;">LB<br>VTC</span>
+      </div>
+      <div class="topbar-title">LB VTC</div>
+    </div>
+    <div class="topbar-right">
+      <div class="icon-btn" onclick="openAddBooking()">＋</div>
+      <div class="icon-btn" onclick="logout()">⏻</div>
+    </div>
+  </div>
+  <div class="content" id="driver-content">
+    <!-- Alert area -->
+    <div id="alert-area"></div>
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-number" id="stat-today">0</div>
+        <div class="stat-label" data-i18n="today-rides">Courses aujourd'hui</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number" id="stat-pending">0</div>
+        <div class="stat-label" data-i18n="pending">En attente</div>
+      </div>
+    </div>
+    <!-- Upcoming -->
+    <div class="card">
+      <div class="card-title">📋 <span data-i18n="upcoming">Prochaines courses</span></div>
+      <div id="bookings-list"></div>
+    </div>
+  </div>
+  <div class="bottomnav">
+    <button class="nav-item active" onclick="showDriverTab('dashboard')" id="nav-home">
+      <span class="nav-icon">🏠<span id="nav-badge" class="nav-badge" style="display:none;">0</span></span>
+      <span data-i18n="home">Accueil</span>
+    </button>
+    <button class="nav-item" onclick="showDriverTab('calendar')">
+      <span class="nav-icon">📅</span>
+      <span data-i18n="calendar">Agenda</span>
+    </button>
+    <button class="nav-item" onclick="showDriverTab('invoices')">
+      <span class="nav-icon">🧾</span>
+      <span data-i18n="invoices">Factures</span>
+    </button>
+    <button class="nav-item" onclick="showDriverTab('messages')">
+      <span class="nav-icon">💬</span>
+      <span data-i18n="messages">Messages</span>
+    </button>
+    <button class="nav-item" onclick="showDriverTab('settings')">
+      <span class="nav-icon">⚙️</span>
+      <span data-i18n="settings">Réglages</span>
+    </button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!--  CLIENT — BOOKING                    -->
+<!-- ══════════════════════════════════════ -->
+<div class="screen" id="screen-client">
+  <div style="height:4px;background:linear-gradient(90deg,transparent,#3a5e00,#7aaa00,#c8b400,#7aaa00,#3a5e00,transparent);flex-shrink:0;"></div>
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="width:30px;height:30px;background:transparent;border:2px solid var(--gold);transform:rotate(45deg);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <span style="transform:rotate(-45deg);font-size:0.48rem;font-weight:800;color:var(--gold);line-height:1.1;text-align:center;">LB<br>VTC</span>
+      </div>
+      <div class="topbar-title">LB VTC</div>
+    </div>
+    <div class="topbar-right">
+      <div class="icon-btn" onclick="logout()">⏻</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="client-hero">
+      <div style="position:relative;width:70px;height:70px;margin:0 auto 16px;">
+        <div style="width:70px;height:70px;background:linear-gradient(135deg,#3a5e00,#8ab400);transform:rotate(45deg);position:absolute;top:0;left:0;border:2px solid var(--gold);"></div>
+        <span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'DM Serif Display',serif;font-size:1rem;font-weight:800;color:var(--gold);line-height:1.2;text-align:center;">LB<br>VTC</span>
+      </div>
+      <h2 data-i18n="book-ride">Réserver une course</h2>
+      <p data-i18n="book-sub">Laurent Berjon · Chauffeur VTC Bordeaux</p>
+    </div>
+    <div class="card">
+      <div class="card-title">🚗 <span data-i18n="new-booking">Nouvelle réservation</span></div>
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="form-row">
+          <label data-i18n="date">Date & Heure</label>
+          <input type="datetime-local" id="client-datetime">
+        </div>
+        <div class="form-row">
+          <label data-i18n="from">Départ</label>
+          <input type="text" id="client-from" placeholder="Adresse de départ...">
+        </div>
+        <div class="form-row">
+          <label data-i18n="to">Arrivée</label>
+          <input type="text" id="client-to" placeholder="Adresse d'arrivée...">
+        </div>
+        <div class="form-row">
+          <label data-i18n="notes">Notes</label>
+          <textarea id="client-notes" placeholder="Informations complémentaires..."></textarea>
+        </div>
+        <button class="btn-primary" onclick="clientBook()" data-i18n="book-btn">Envoyer la demande</button>
+      </div>
+    </div>
+    <!-- Client's bookings -->
+    <div class="card">
+      <div class="card-title">📋 <span data-i18n="my-rides">Mes courses</span></div>
+      <div id="client-bookings-list"></div>
+    </div>
+    <!-- Messages shortcut -->
+    <div class="card" onclick="openClientChat()" style="cursor:pointer;display:flex;align-items:center;gap:12px;">
+      <span style="font-size:1.8rem;">💬</span>
+      <div>
+        <div style="font-weight:600;" data-i18n="contact-driver">Contacter le chauffeur</div>
+        <div style="font-size:0.8rem;color:var(--muted);" data-i18n="contact-sub">Message direct</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!--  CHAT SCREEN                         -->
+<!-- ══════════════════════════════════════ -->
+<div class="screen" id="screen-chat">
+  <div class="chat-topbar">
+    <button class="back-btn" onclick="closeChat()">←</button>
+    <div class="chat-avatar" style="width:36px;height:36px;font-size:1rem;" id="chat-avatar-top">C</div>
+    <div style="flex:1;margin-left:8px;">
+      <div id="chat-name-top" style="font-weight:600;font-size:0.9rem;">Client</div>
+      <div style="font-size:0.72rem;color:var(--muted);">VTC Privé</div>
+    </div>
+  </div>
+  <div class="chat-messages" id="chat-messages"></div>
+  <div class="chat-input-row">
+    <input class="chat-input" id="chat-input" placeholder="Message..." onkeydown="if(event.key==='Enter')sendMsg()">
+    <button class="send-btn" onclick="sendMsg()">➤</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!--  MODAL — ADD BOOKING (driver)        -->
+<!-- ══════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-add">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div class="modal-title" data-i18n="add-booking">Ajouter une course</div>
+      <button class="modal-close" onclick="closeModal('modal-add')">✕ Fermer</button>
+    </div>
+    <div class="form-row">
+      <label data-i18n="client-name">Nom du client</label>
+      <input type="text" id="add-client" placeholder="Jean Dupont">
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label data-i18n="date">Date</label>
+        <input type="date" id="add-date">
+      </div>
+      <div class="form-row">
+        <label data-i18n="time">Heure</label>
+        <input type="time" id="add-time">
+      </div>
+    </div>
+    <div class="form-row">
+      <label data-i18n="from">Départ</label>
+      <input type="text" id="add-from" placeholder="Adresse de départ">
+    </div>
+    <div class="form-row">
+      <label data-i18n="to">Arrivée</label>
+      <input type="text" id="add-to" placeholder="Adresse d'arrivée">
+    </div>
+    <div class="form-row">
+      <label data-i18n="notes">Notes</label>
+      <textarea id="add-notes" placeholder="Notes..."></textarea>
+    </div>
+    <button class="btn-primary" onclick="addBooking()" data-i18n="add-btn">Ajouter & Bloquer l'agenda</button>
+  </div>
+</div>
+
+<!-- MODAL — INVOICE -->
+<div class="modal-overlay" id="modal-invoice">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div class="modal-title">🧾 <span data-i18n="create-invoice">Créer une facture</span></div>
+      <button class="modal-close" onclick="closeModal('modal-invoice')">✕</button>
+    </div>
+    <div class="form-row">
+      <label data-i18n="amount">Montant (€)</label>
+      <input type="number" id="inv-amount" placeholder="85.00" step="0.01">
+    </div>
+    <div class="form-row">
+      <label data-i18n="description">Description</label>
+      <input type="text" id="inv-desc" placeholder="Trajet Bordeaux → Mérignac">
+    </div>
+    <div class="form-row">
+      <label>N° Facture</label>
+      <input type="text" id="inv-num" placeholder="auto">
+    </div>
+    <div id="invoice-preview-area"></div>
+    <button class="btn-primary" onclick="generateInvoice()" data-i18n="gen-invoice">Générer la facture</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  FIREBASE
+// ═══════════════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyAXbRmNtKlPt4jLX2ZlhFO9e5_thkwSHWM",
+  authDomain: "lb-vtc-8fe1c.firebaseapp.com",
+  databaseURL: "https://lb-vtc-8fe1c-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "lb-vtc-8fe1c",
+  storageBucket: "lb-vtc-8fe1c.firebasestorage.app",
+  messagingSenderId: "230557125746",
+  appId: "1:230557125746:web:b6a252279460303eaa86eb"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ═══════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════
+let lang = 'fr';
+let loginRole = 'driver';
+let currentUser = null;
+let activeDriverTab = 'dashboard';
+let chatBack = 'screen-driver';
+let currentChatClient = null;
+let selectedCalDate = null;
+let currentInvoiceBooking = null;
+let invoiceCounter = 1;
+
+let bookings = [];
+let messages = {};
+let invoices = [];
+let driverSettings = JSON.parse(localStorage.getItem('vtc_settings') || '{"gcal":false,"gcalId":"","driverName":"Laurent Berjon","company":"LB VTC","siret":"","phone":"+33 7 64 39 81 38"}');
+
+// ── Sauvegarde Firebase ──
+function save() {
+  localStorage.setItem('vtc_settings', JSON.stringify(driverSettings));
+}
+
+function saveBookings() {
+  db.ref('bookings').set(bookings.reduce((acc, b) => { acc[b.id] = b; return acc; }, {}));
+}
+
+function saveMessages() {
+  db.ref('messages').set(messages);
+}
+
+function saveInvoices() {
+  db.ref('invoices').set(invoices.reduce((acc, inv, i) => { acc[inv.id||i] = inv; return acc; }, {}));
+}
+
+// ── Écoute temps réel Firebase ──
+function initFirebase() {
+  // Réservations
+  db.ref('bookings').on('value', snap => {
+    const data = snap.val();
+    bookings = data ? Object.values(data) : [];
+    if (currentUser?.role === 'driver' && activeDriverTab === 'dashboard') renderDashboard();
+    if (currentUser?.role === 'driver' && activeDriverTab === 'calendar') renderCalendar();
+    if (currentUser?.role === 'client') renderClientBookings();
+    updateNotifBadge();
+    // Alerte sonore + notification si nouvelle réservation en attente
+    const pending = bookings.filter(b => b.status === 'pending' && b.source === 'client');
+    if (pending.length > 0 && currentUser?.role === 'driver') {
+      updateNotifBadge();
+    }
+  });
+
+  // Messages
+  db.ref('messages').on('value', snap => {
+    const data = snap.val();
+    messages = data || {};
+    if (document.getElementById('screen-chat').classList.contains('active')) {
+      renderChatMessages();
+    }
+    if (currentUser?.role === 'driver' && activeDriverTab === 'messages') renderMessagesList();
+  });
+
+  // Factures
+  db.ref('invoices').on('value', snap => {
+    const data = snap.val();
+    invoices = data ? Object.values(data) : [];
+  });
+
+  // Compteur factures
+  db.ref('invoiceCounter').once('value', snap => {
+    if (snap.val()) invoiceCounter = snap.val();
+  });
+}
+
+// ═══════════════════════════════════════════════════
+//  i18n
+// ═══════════════════════════════════════════════════
+const i18n = {
+  fr: {
+    tagline:'Chauffeur VTC · Bordeaux', driver:'Chauffeur', client:'Client',
+    email:'E-mail', password:'Mot de passe', signin:'Se connecter',
+    'today-rides':'Courses aujourd\'hui', pending:'En attente',
+    upcoming:'Prochaines courses', home:'Accueil', calendar:'Agenda',
+    invoices:'Factures', messages:'Messages', settings:'Réglages',
+    'book-ride':'Réserver une course', 'book-sub':'Votre chauffeur privé à Bordeaux',
+    'new-booking':'Nouvelle réservation', date:'Date & Heure', from:'Départ',
+    to:'Arrivée', notes:'Notes', 'book-btn':'Envoyer la demande',
+    'my-rides':'Mes courses', 'contact-driver':'Contacter le chauffeur',
+    'contact-sub':'Message direct', 'add-booking':'Ajouter une course',
+    'client-name':'Nom du client', time:'Heure', 'add-btn':'Ajouter & Bloquer l\'agenda',
+    'create-invoice':'Créer une facture', amount:'Montant (€)', description:'Description',
+    'gen-invoice':'Générer la facture', confirm:'Confirmer', cancel:'Annuler',
+    invoice:'Facture', msg:'Message', delete:'Supprimer',
+    'gcal-info':'Synchronisation Google Calendar', 'gcal-sub':'Connectez via l\'API Google',
+    'driver-name':'Votre nom', company:'Société / Nom commercial',
+    siret:'SIRET', phone:'Téléphone',
+  },
+  en: {
+    tagline:'Private Driver · Bordeaux', driver:'Driver', client:'Client',
+    email:'Email', password:'Password', signin:'Sign in',
+    'today-rides':'Rides today', pending:'Pending',
+    upcoming:'Upcoming rides', home:'Home', calendar:'Calendar',
+    invoices:'Invoices', messages:'Messages', settings:'Settings',
+    'book-ride':'Book a ride', 'book-sub':'Your private driver in Bordeaux',
+    'new-booking':'New booking', date:'Date & Time', from:'Pick-up',
+    to:'Drop-off', notes:'Notes', 'book-btn':'Send request',
+    'my-rides':'My rides', 'contact-driver':'Contact driver',
+    'contact-sub':'Direct message', 'add-booking':'Add a ride',
+    'client-name':'Client name', time:'Time', 'add-btn':'Add & Block calendar',
+    'create-invoice':'Create invoice', amount:'Amount (€)', description:'Description',
+    'gen-invoice':'Generate invoice', confirm:'Confirm', cancel:'Cancel',
+    invoice:'Invoice', msg:'Message', delete:'Delete',
+    'gcal-info':'Google Calendar sync', 'gcal-sub':'Connect via Google API',
+    'driver-name':'Your name', company:'Company / Trade name',
+    siret:'SIRET', phone:'Phone',
+  }
+};
+
+function setLang(l) {
+  lang = l;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (i18n[l][k]) el.textContent = i18n[l][k];
+  });
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('active', b.textContent.includes(l.toUpperCase()));
+  });
+}
+
+// ═══════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function toast(msg, duration=2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ═══════════════════════════════════════════════════
+//  AUTH (demo)
+// ═══════════════════════════════════════════════════
+function switchLoginTab(role) {
+  loginRole = role;
+  document.querySelectorAll('.login-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&role==='driver')||(i===1&&role==='client')));
+}
+
+function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  if (!email) { toast('⚠️ Entrez un email'); return; }
+  currentUser = { email, role: loginRole, name: email.split('@')[0] };
+  if (loginRole === 'driver') {
+    show('screen-driver');
+    requestNotifPermission();
+    showDriverTab('dashboard');
+  } else {
+    show('screen-client');
+    renderClientBookings();
+  }
+}
+
+function logout() {
+  currentUser = null;
+  show('screen-login');
+}
+
+// ═══════════════════════════════════════════════════
+//  DRIVER TABS
+// ═══════════════════════════════════════════════════
+function showDriverTab(tab) {
+  activeDriverTab = tab;
+  document.querySelectorAll('.nav-item').forEach((n,i) => {
+    const tabs = ['dashboard','calendar','invoices','messages','settings'];
+    n.classList.toggle('active', tabs[i]===tab);
+  });
+  const content = document.getElementById('driver-content');
+
+  if (tab==='dashboard') renderDashboard();
+  else if (tab==='calendar') renderCalendar();
+  else if (tab==='invoices') renderInvoicesList();
+  else if (tab==='messages') renderMessagesList();
+  else if (tab==='settings') renderSettings();
+}
+
+// ═══════════════════════════════════════════════════
+//  BOOKINGS
+// ═══════════════════════════════════════════════════
+function openAddBooking() {
+  document.getElementById('add-date').value = '';
+  document.getElementById('add-time').value = '';
+  document.getElementById('add-client').value = '';
+  document.getElementById('add-from').value = '';
+  document.getElementById('add-to').value = '';
+  document.getElementById('add-notes').value = '';
+  openModal('modal-add');
+}
+
+function addBooking() {
+  const date = document.getElementById('add-date').value;
+  const time = document.getElementById('add-time').value;
+  const client = document.getElementById('add-client').value.trim();
+  const from = document.getElementById('add-from').value.trim();
+  const to = document.getElementById('add-to').value.trim();
+  const notes = document.getElementById('add-notes').value.trim();
+  if (!date||!time||!client||!from||!to) { toast('⚠️ Remplissez tous les champs obligatoires'); return; }
+  
+  // check conflict
+  const dt = date+'T'+time;
+  const conflict = bookings.find(b => b.datetime.slice(0,16)===dt && b.status!=='cancelled');
+  if (conflict) { toast('⚠️ Créneau déjà occupé par '+conflict.client); return; }
+
+  const booking = {
+    id: Date.now().toString(),
+    datetime: dt,
+    client, from, to, notes,
+    status: 'confirmed',
+    source: 'driver',
+    invoiced: false
+  };
+  bookings.push(booking);
+  saveBookings();
+  closeModal('modal-add');
+  toast('✅ Course ajoutée & agenda bloqué');
+  addToGcal(booking);
+  if (activeDriverTab==='dashboard') renderDashboard();
+  else if (activeDriverTab==='calendar') renderCalendar();
+}
+
+function cancelBooking(id) {
+  const b = bookings.find(x=>x.id===id);
+  if (!b) return;
+  if (!confirm('Supprimer cette course de l\'agenda ?')) return;
+  b.status = 'cancelled';
+  saveBookings();
+  deleteFromGcal(b);
+  toast('🗑️ Course supprimée de l\'agenda');
+  if (activeDriverTab==='dashboard') renderDashboard();
+  else if (activeDriverTab==='calendar') renderCalendar();
+}
+
+function confirmBooking(id) {
+  const b = bookings.find(x=>x.id===id);
+  if (b) { b.status='confirmed'; saveBookings(); updateNotifBadge(); toast('✅ Course confirmée'); }
+}
+
+function scrollToBookings() {
+  const list = document.getElementById('bookings-list');
+  if (list) list.scrollIntoView({behavior:'smooth'});
+}
+
+function clientBook() {
+  const dt = document.getElementById('client-datetime').value;
+  const from = document.getElementById('client-from').value.trim();
+  const to = document.getElementById('client-to').value.trim();
+  const notes = document.getElementById('client-notes').value.trim();
+  if (!dt||!from||!to) { toast('⚠️ Remplissez les champs'); return; }
+  const conflict = bookings.find(b => b.datetime.slice(0,16)===dt.slice(0,16) && b.status!=='cancelled');
+  if (conflict) { toast('⚠️ Ce créneau n\'est pas disponible'); return; }
+  const booking = {
+    id: Date.now().toString(),
+    datetime: dt,
+    client: currentUser.name,
+    from, to, notes,
+    status: 'pending',
+    source: 'client',
+    invoiced: false
+  };
+  bookings.push(booking);
+  saveBookings();
+  sendDriverNotification(booking);
+  updateNotifBadge();
+  document.getElementById('client-datetime').value='';
+  document.getElementById('client-from').value='';
+  document.getElementById('client-to').value='';
+  document.getElementById('client-notes').value='';
+  toast('✅ Demande envoyée au chauffeur');
+  renderClientBookings();
+}
+
+// ═══════════════════════════════════════════════════
+//  RENDER DASHBOARD
+// ═══════════════════════════════════════════════════
+function updateNotifBadge() {
+  const pending = bookings.filter(b=>b.status==='pending'&&b.source==='client');
+  const badge = document.getElementById('nav-badge');
+  if (!badge) return;
+  if (pending.length > 0) {
+    badge.textContent = pending.length;
+    badge.style.display = 'block';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function requestNotifPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+
+function sendDriverNotification(booking) {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'granted') {
+    new Notification('🚗 LB VTC — Nouvelle demande !', {
+      body: `${booking.client} demande un trajet\n${booking.from} → ${booking.to}\nLe ${new Date(booking.datetime).toLocaleDateString('fr-FR')} à ${new Date(booking.datetime).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`,
+      icon: '',
+      tag: 'vtc-booking-' + booking.id,
+    });
+  } else if (Notification.permission !== 'denied') {
+    Notification.requestPermission().then(p => {
+      if (p === 'granted') sendDriverNotification(booking);
+    });
+  }
+}
+
+function renderDashboard() {
+  const content = document.getElementById('driver-content');
+  const today = new Date().toISOString().slice(0,10);
+  const upcoming = bookings.filter(b=>b.status!=='cancelled').sort((a,b)=>a.datetime.localeCompare(b.datetime));
+  const todayRides = upcoming.filter(b=>b.datetime.startsWith(today));
+  const pending = upcoming.filter(b=>b.status==='pending');
+  
+  document.getElementById('stat-today').textContent = todayRides.length;
+  document.getElementById('stat-pending').textContent = pending.length;
+
+  // Alert banner
+  const alertArea = document.getElementById('alert-area');
+  if (alertArea) {
+    if (pending.length > 0) {
+      alertArea.innerHTML = `
+      <div class="alert-banner" onclick="scrollToBookings()">
+        <div class="alert-pulse"></div>
+        <div style="flex:1;">
+          <div style="font-weight:600;font-size:0.92rem;color:var(--red);">
+            ${pending.length} demande${pending.length>1?'s':''} en attente de confirmation
+          </div>
+          <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">
+            ${pending.map(b=>b.client).join(', ')} — Appuyez pour voir
+          </div>
+        </div>
+        <span style="color:var(--red);font-size:1.1rem;">›</span>
+      </div>`;
+    } else {
+      alertArea.innerHTML = '';
+    }
+  }
+  updateNotifBadge();
+
+  const list = document.getElementById('bookings-list');
+  if (!upcoming.length) {
+    list.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px;font-size:0.85rem;">Aucune course prévue</div>';
+    return;
+  }
+  list.innerHTML = upcoming.slice(0,10).map(b => {
+    const dt = new Date(b.datetime);
+    const dateStr = dt.toLocaleDateString(lang==='fr'?'fr-FR':'en-GB', {day:'numeric',month:'short'});
+    const timeStr = dt.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    return `
+    <div class="booking-item">
+      <div class="booking-header">
+        <span class="booking-client">👤 ${b.client}</span>
+        <span class="badge badge-${b.status==='confirmed'?'confirmed':b.status==='pending'?'pending':'cancelled'}">${b.status==='confirmed'?'Confirmé':b.status==='pending'?'En attente':'Annulé'}</span>
+      </div>
+      <div class="booking-time">📅 ${dateStr} à ${timeStr}</div>
+      <div class="booking-route">
+        <span>🟢 ${b.from}</span>
+        <span>🔴 ${b.to}</span>
+      </div>
+      ${b.notes?`<div style="font-size:0.78rem;color:var(--muted);">📝 ${b.notes}</div>`:''}
+      <div class="booking-actions">
+        ${b.status==='pending'?`<button class="btn-sm btn-confirm" onclick="confirmBooking('${b.id}')">✓ Confirmer</button>`:''}
+        <button class="btn-sm btn-cancel" onclick="cancelBooking('${b.id}')">🗑️ Supprimer</button>
+        <button class="btn-sm btn-invoice" onclick="openInvoiceModal('${b.id}')">🧾 Facture</button>
+        <button class="btn-sm btn-message" onclick="openDriverChat('${b.client}')">💬</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════
+//  RENDER CALENDAR
+// ═══════════════════════════════════════════════════
+let calMonth = new Date().getMonth();
+let calYear = new Date().getFullYear();
+
+function renderCalendar() {
+  const content = document.getElementById('driver-content');
+  const today = new Date();
+  if (!selectedCalDate) selectedCalDate = today.toISOString().slice(0,10);
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+  const monthNames = lang==='fr'
+    ? ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre']
+    : ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const dayHeaders = lang==='fr' ? ['L','M','M','J','V','S','D'] : ['M','T','W','T','F','S','S'];
+
+  // Days with bookings
+  const bookedDates = new Set(bookings.filter(b=>b.status!=='cancelled').map(b=>b.datetime.slice(0,10)));
+
+  let calCells = '';
+  const startOffset = (firstDay+6)%7; // Mon first
+  for (let i=0;i<startOffset;i++) calCells += '<div class="cal-day empty"></div>';
+  for (let d=1;d<=daysInMonth;d++) {
+    const ds = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isToday = ds===today.toISOString().slice(0,10);
+    const isSel = ds===selectedCalDate;
+    const hasEv = bookedDates.has(ds);
+    calCells += `<div class="cal-day ${isToday?'today':''} ${isSel?'selected':''} ${hasEv?'has-event':''}" onclick="selectCalDay('${ds}')">${d}</div>`;
+  }
+
+  // Day's bookings
+  const dayBookings = bookings.filter(b=>b.datetime.startsWith(selectedCalDate)&&b.status!=='cancelled')
+    .sort((a,b)=>a.datetime.localeCompare(b.datetime));
+
+  const gcalBanner = `
+  <div class="gcal-banner">
+    📅 Google Calendar non connecté —
+    <a onclick="connectGcal()" style="cursor:pointer;">Connecter maintenant</a>
+  </div>`;
+
+  content.innerHTML = `
+  ${(!driverSettings.gcal || !gcalAccessToken) ? gcalBanner : ''}
+  <div class="card">
+    <div class="calendar-header">
+      <div class="cal-nav" onclick="changeMonth(-1)">‹</div>
+      <div style="font-family:'DM Serif Display',serif;font-size:1.1rem;">${monthNames[calMonth]} ${calYear}</div>
+      <div class="cal-nav" onclick="changeMonth(1)">›</div>
+    </div>
+    <div class="cal-grid">
+      ${dayHeaders.map(d=>`<div class="cal-day-header">${d}</div>`).join('')}
+      ${calCells}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🕐 ${selectedCalDate}</div>
+    <div class="time-slots">
+      ${dayBookings.length ? dayBookings.map(b=>{
+        const t = new Date(b.datetime).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+        return `<div class="time-slot">
+          <div class="time-slot-time">${t}</div>
+          <div class="time-slot-info">
+            <div class="time-slot-client">👤 ${b.client}</div>
+            <div class="time-slot-route">${b.from} → ${b.to}</div>
+          </div>
+          <button class="time-slot-del" onclick="cancelBooking('${b.id}')">🗑️</button>
+        </div>`;
+      }).join('') : `<div style="color:var(--muted);font-size:0.85rem;text-align:center;padding:16px;">Aucune course ce jour</div>`}
+    </div>
+  </div>
+  <button class="btn-primary" onclick="openAddBookingDate('${selectedCalDate}')" style="margin-bottom:20px;">+ Ajouter une course ce jour</button>
+  `;
+}
+
+function selectCalDay(ds) { selectedCalDate=ds; renderCalendar(); }
+function changeMonth(d) {
+  calMonth+=d;
+  if(calMonth<0){calMonth=11;calYear--;}
+  if(calMonth>11){calMonth=0;calYear++;}
+  renderCalendar();
+}
+function openAddBookingDate(ds) {
+  document.getElementById('add-date').value=ds;
+  openModal('modal-add');
+}
+
+// ═══════════════════════════════════════════════════
+//  INVOICES
+// ═══════════════════════════════════════════════════
+function openInvoiceModal(bookingId) {
+  currentInvoiceBooking = bookings.find(b=>b.id===bookingId);
+  if (!currentInvoiceBooking) return;
+  document.getElementById('inv-amount').value='';
+  document.getElementById('inv-desc').value=`Trajet : ${currentInvoiceBooking.from} → ${currentInvoiceBooking.to}`;
+  document.getElementById('inv-num').value=`VTC-${String(invoiceCounter).padStart(4,'0')}`;
+  document.getElementById('invoice-preview-area').innerHTML='';
+  openModal('modal-invoice');
+}
+
+function generateInvoice() {
+  const amount = parseFloat(document.getElementById('inv-amount').value);
+  const desc = document.getElementById('inv-desc').value.trim();
+  const num = document.getElementById('inv-num').value.trim();
+  if (!amount||!desc) { toast('⚠️ Remplissez montant et description'); return; }
+
+  const b = currentInvoiceBooking;
+  const dt = new Date(b.datetime);
+  const dateStr = dt.toLocaleDateString('fr-FR');
+  const tva = (amount*0.2).toFixed(2);
+  const ht = (amount/1.2).toFixed(2);
+
+  const invHTML = `
+  <div class="invoice-preview">
+    <div class="inv-header">
+      <div>
+        <div class="inv-company">${driverSettings.company||'VTC Privé'}</div>
+        <div style="font-size:0.75rem;color:#666;margin-top:4px;">${driverSettings.driverName||''}</div>
+        ${driverSettings.siret?`<div style="font-size:0.72rem;color:#888;">SIRET : ${driverSettings.siret}</div>`:''}
+        ${driverSettings.phone?`<div style="font-size:0.72rem;color:#888;">📞 ${driverSettings.phone}</div>`:''}
+      </div>
+      <div class="inv-meta">
+        <div style="font-weight:700;font-size:1rem;color:#111;">FACTURE</div>
+        <div>N° ${num}</div>
+        <div>Date : ${new Date().toLocaleDateString('fr-FR')}</div>
+      </div>
+    </div>
+    <div class="inv-parties">
+      <div class="inv-from"><strong>Émetteur</strong><br>${driverSettings.driverName||'Votre Nom'}<br>${driverSettings.company||''}</div>
+      <div class="inv-to"><strong>Client</strong><br>${b.client}<br></div>
+    </div>
+    <table class="inv-table">
+      <tr><th>Description</th><th>Date</th><th>Montant HT</th><th>TVA 20%</th><th>TTC</th></tr>
+      <tr><td>${desc}</td><td>${dateStr}</td><td>${ht}€</td><td>${tva}€</td><td><strong>${amount.toFixed(2)}€</strong></td></tr>
+    </table>
+    <div class="inv-total">Total TTC : ${amount.toFixed(2)} €</div>
+    <div class="inv-footer">Merci de votre confiance · LB VTC · Laurent Berjon · Bordeaux · ${new Date().getFullYear()}</div>
+  </div>`;
+
+  document.getElementById('invoice-preview-area').innerHTML = invHTML;
+
+  const invoice = { id: num, bookingId: b.id, client: b.client, amount, desc, date: new Date().toISOString(), num };
+  invoices.push(invoice);
+  b.invoiced = true;
+  invoiceCounter++;
+  saveBookings();
+  saveInvoices();
+  db.ref('invoiceCounter').set(invoiceCounter);
+  toast('🧾 Facture générée avec succès');
+}
+
+function renderInvoicesList() {
+  const content = document.getElementById('driver-content');
+  const sorted = [...invoices].reverse();
+  content.innerHTML = `
+  <div class="card">
+    <div class="card-title">🧾 <span>Toutes les factures</span></div>
+    ${sorted.length ? sorted.map(inv=>`
+    <div class="booking-item">
+      <div class="booking-header">
+        <span class="booking-client">👤 ${inv.client}</span>
+        <span class="badge badge-confirmed">${inv.amount.toFixed(2)} €</span>
+      </div>
+      <div class="booking-time">N° ${inv.num} — ${new Date(inv.date).toLocaleDateString('fr-FR')}</div>
+      <div style="font-size:0.8rem;color:var(--muted);">${inv.desc}</div>
+    </div>`).join('')
+    : '<div style="text-align:center;color:var(--muted);padding:24px;font-size:0.85rem;">Aucune facture pour l\'instant</div>'}
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════
+//  MESSAGES
+// ═══════════════════════════════════════════════════
+function renderMessagesList() {
+  const content = document.getElementById('driver-content');
+  const clients = [...new Set(bookings.map(b=>b.client))];
+  if (!clients.length) {
+    content.innerHTML = `<div class="card"><div style="text-align:center;color:var(--muted);padding:24px;">Aucun message</div></div>`;
+    return;
+  }
+  content.innerHTML = `<div class="card"><div class="card-title">💬 Conversations</div>
+  <div class="chat-list">${clients.map(name=>{
+    const msgs = (messages[name]||[]);
+    const last = msgs[msgs.length-1];
+    const unread = msgs.filter(m=>!m.read&&m.from!=='driver').length;
+    return `<div class="chat-item" onclick="openDriverChat('${name}')">
+      <div class="chat-avatar">${name[0].toUpperCase()}</div>
+      <div class="chat-info">
+        <div class="chat-name">${name}</div>
+        <div class="chat-preview">${last?last.text:'Démarrer une conversation'}</div>
+        ${last?`<div class="chat-time">${new Date(last.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div>`:''}
+      </div>
+      ${unread?`<div class="unread-dot"></div>`:''}
+    </div>`;
+  }).join('')}
+  </div></div>`;
+}
+
+function openDriverChat(clientName) {
+  currentChatClient = clientName;
+  chatBack = 'screen-driver';
+  document.getElementById('chat-name-top').textContent = clientName;
+  document.getElementById('chat-avatar-top').textContent = clientName[0].toUpperCase();
+  renderChatMessages();
+  show('screen-chat');
+}
+
+function openClientChat() {
+  currentChatClient = currentUser.name;
+  chatBack = 'screen-client';
+  document.getElementById('chat-name-top').textContent = 'Votre chauffeur';
+  document.getElementById('chat-avatar-top').textContent = '🚗';
+  renderChatMessages();
+  show('screen-chat');
+}
+
+function closeChat() {
+  show(chatBack);
+  if (chatBack==='screen-driver') showDriverTab(activeDriverTab);
+}
+
+function renderChatMessages() {
+  const key = currentChatClient;
+  const msgs = messages[key]||[];
+  msgs.forEach(m=>{if(m.from==='driver'&&chatBack==='screen-client')m.read=true;});
+  msgs.forEach(m=>{if(m.from!=='driver'&&chatBack==='screen-driver')m.read=true;});
+  save();
+  const container = document.getElementById('chat-messages');
+  if (!msgs.length) {
+    container.innerHTML='<div style="text-align:center;color:var(--muted);padding:40px;font-size:0.85rem;">Démarrez la conversation</div>';
+    return;
+  }
+  container.innerHTML = msgs.map(m=>{
+    const isMe = (chatBack==='screen-driver'&&m.from==='driver')||(chatBack==='screen-client'&&m.from!=='driver');
+    return `<div style="display:flex;flex-direction:column;align-items:${isMe?'flex-end':'flex-start'};">
+      <div class="msg msg-${isMe?'out':'in'}">${m.text}</div>
+      <div class="msg-time">${new Date(m.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div>
+    </div>`;
+  }).join('');
+  container.scrollTop = container.scrollHeight;
+}
+
+function sendMsg() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  const key = currentChatClient;
+  if (!messages[key]) messages[key]=[];
+  messages[key].push({ text, from: chatBack==='screen-driver'?'driver':'client', ts: new Date().toISOString(), read:false });
+  saveMessages();
+  input.value='';
+  renderChatMessages();
+}
+
+// ═══════════════════════════════════════════════════
+//  SETTINGS
+// ═══════════════════════════════════════════════════
+function renderSettings() {
+  const content = document.getElementById('driver-content');
+  content.innerHTML = `
+  <div class="card">
+    <div class="card-title">👤 Profil chauffeur</div>
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div class="form-row"><label data-i18n="driver-name">Votre nom</label>
+        <input type="text" value="${driverSettings.driverName}" onchange="updateSetting('driverName',this.value)"></div>
+      <div class="form-row"><label>Société</label>
+        <input type="text" value="${driverSettings.company}" onchange="updateSetting('company',this.value)"></div>
+      <div class="form-row"><label>SIRET</label>
+        <input type="text" value="${driverSettings.siret}" placeholder="123 456 789 00012" onchange="updateSetting('siret',this.value)"></div>
+      <div class="form-row"><label>Téléphone</label>
+        <input type="text" value="${driverSettings.phone}" placeholder="+33 6 00 00 00 00" onchange="updateSetting('phone',this.value)"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">📅 Google Calendar</div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">Synchronisation ${driverSettings.gcal && gcalAccessToken ? '<span style="color:var(--green);">● Connecté</span>' : '<span style="color:var(--muted);">○ Déconnecté</span>'}</div>
+        <div class="setting-sub">Bloque automatiquement vos créneaux</div>
+      </div>
+      ${driverSettings.gcal && gcalAccessToken
+        ? `<button class="btn-sm btn-cancel" onclick="disconnectGcal()">Déconnecter</button>`
+        : `<button class="btn-sm btn-confirm" onclick="connectGcal()" style="padding:8px 14px;">🔗 Connecter</button>`
+      }
+    </div>
+    ${driverSettings.gcal && gcalAccessToken ? `
+    <div class="form-row" style="margin-top:14px;">
+      <label>Calendar ID (optionnel)</label>
+      <input type="text" value="${driverSettings.gcalId}" placeholder="primary (votre agenda principal)" onchange="updateSetting('gcalId',this.value)">
+      <div style="font-size:0.75rem;color:var(--muted);margin-top:6px;">Laissez vide pour utiliser votre agenda principal Google</div>
+    </div>` : `
+    <div style="font-size:0.78rem;color:var(--muted);margin-top:10px;line-height:1.5;">
+      Cliquez "Connecter" pour autoriser LB VTC à bloquer des créneaux sur votre Google Calendar.
+    </div>`}
+  </div>
+  <div class="card">
+    <div class="card-title">🌐 Langue</div>
+    <div class="lang-toggle">
+      <button class="lang-btn ${lang==='fr'?'active':''}" onclick="setLang('fr')">🇫🇷 Français</button>
+      <button class="lang-btn ${lang==='en'?'active':''}" onclick="setLang('en')">🇬🇧 English</button>
+    </div>
+  </div>
+  <div class="card" style="border-color:rgba(224,90,90,0.2);">
+    <div class="card-title" style="color:var(--red);">⚠️ Données</div>
+    <button class="btn-sm btn-cancel" onclick="clearAll()" style="padding:10px 20px;font-size:0.85rem;">Réinitialiser toutes les données</button>
+  </div>`;
+}
+
+function updateSetting(k, v) { driverSettings[k]=v; save(); }
+function toggleGcal() { driverSettings.gcal=!driverSettings.gcal; save(); renderSettings(); }
+function setupGcal() { showDriverTab('settings'); }
+function clearAll() {
+  if(!confirm('Effacer toutes les données ?')) return;
+  bookings=[]; messages={}; invoices=[];
+  db.ref('bookings').remove();
+  db.ref('messages').remove();
+  db.ref('invoices').remove();
+  db.ref('invoiceCounter').remove();
+  toast('✅ Données réinitialisées');
+  showDriverTab('dashboard');
+}
+
+// ═══════════════════════════════════════════════════
+//  CLIENT BOOKINGS
+// ═══════════════════════════════════════════════════
+function renderClientBookings() {
+  const list = document.getElementById('client-bookings-list');
+  const mine = bookings.filter(b=>b.client===currentUser?.name&&b.status!=='cancelled')
+    .sort((a,b)=>b.datetime.localeCompare(a.datetime));
+  if (!mine.length) { list.innerHTML='<div style="text-align:center;color:var(--muted);padding:16px;font-size:0.85rem;">Aucune réservation</div>'; return; }
+  list.innerHTML = mine.map(b=>{
+    const dt = new Date(b.datetime);
+    return `<div class="booking-item">
+      <div class="booking-header">
+        <span class="booking-time">${dt.toLocaleDateString('fr-FR')} ${dt.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
+        <span class="badge badge-${b.status==='confirmed'?'confirmed':'pending'}">${b.status==='confirmed'?'✓ Confirmé':'En attente'}</span>
+      </div>
+      <div class="booking-route">
+        <span>🟢 ${b.from}</span>
+        <span>🔴 ${b.to}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════
+//  GOOGLE CALENDAR — OAuth2 complet
+// ═══════════════════════════════════════════════════
+const GCAL_CLIENT_ID = '781984196919-u67oqbju8ta6kk1mgjq27hb89p0j325i.apps.googleusercontent.com';
+const GCAL_SCOPES = 'https://www.googleapis.com/auth/calendar.events';
+let gcalTokenClient = null;
+let gcalAccessToken = null;
+let gcalPendingAction = null; // action à exécuter après auth
+
+function initGoogleAuth() {
+  if (!window.google || !window.google.accounts) {
+    setTimeout(initGoogleAuth, 500);
+    return;
+  }
+  gcalTokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: GCAL_CLIENT_ID,
+    scope: GCAL_SCOPES,
+    callback: (response) => {
+      if (response.error) {
+        toast('❌ Connexion Google annulée');
+        return;
+      }
+      gcalAccessToken = response.access_token;
+      driverSettings.gcal = true;
+      save();
+      toast('✅ Google Calendar connecté !');
+      renderSettings();
+      if (gcalPendingAction) { gcalPendingAction(); gcalPendingAction = null; }
+    }
+  });
+}
+
+function connectGcal() {
+  if (!gcalTokenClient) { toast('⏳ Chargement Google...'); initGoogleAuth(); return; }
+  gcalTokenClient.requestAccessToken();
+}
+
+function disconnectGcal() {
+  gcalAccessToken = null;
+  driverSettings.gcal = false;
+  save();
+  renderSettings();
+  toast('🔌 Google Calendar déconnecté');
+}
+
+async function addToGcal(booking) {
+  if (!driverSettings.gcal) return;
+  if (!gcalAccessToken) {
+    gcalPendingAction = () => addToGcal(booking);
+    connectGcal();
+    return;
+  }
+  const start = new Date(booking.datetime);
+  const end = new Date(start.getTime() + 60*60*1000); // +1h par défaut
+  const event = {
+    summary: `🚗 LB VTC — ${booking.client}`,
+    description: `Départ : ${booking.from}\nArrivée : ${booking.to}${booking.notes ? '\nNotes : '+booking.notes : ''}`,
+    start: { dateTime: start.toISOString(), timeZone: 'Europe/Paris' },
+    end:   { dateTime: end.toISOString(),   timeZone: 'Europe/Paris' },
+    colorId: '2',
+  };
+  try {
+    const calId = driverSettings.gcalId || 'primary';
+    const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events`, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + gcalAccessToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify(event)
+    });
+    const data = await res.json();
+    if (data.id) {
+      booking.gcalEventId = data.id;
+      save();
+      toast('📅 Créneau bloqué sur Google Calendar !');
+    } else {
+      toast('⚠️ Erreur Google Calendar : ' + (data.error?.message || 'inconnue'));
+    }
+  } catch(e) {
+    toast('❌ Erreur réseau Google Calendar');
+  }
+}
+
+async function deleteFromGcal(booking) {
+  if (!booking.gcalEventId || !gcalAccessToken) return;
+  const calId = driverSettings.gcalId || 'primary';
+  try {
+    await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events/${booking.gcalEventId}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': 'Bearer ' + gcalAccessToken }
+    });
+    toast('🗑️ Créneau supprimé de Google Calendar');
+  } catch(e) {}
+}
+
+window.addEventListener('load', initGoogleAuth);
+
+// ═══════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════
+setLang('fr');
+initFirebase();
+</script>
+</body>
+</html>
